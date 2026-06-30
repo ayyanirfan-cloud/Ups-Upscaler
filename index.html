@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ups • AI Image Upscaler</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --bg-dark: #0f172a;
+            --bg-card: #1e2937;
+            --border: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent: #10b981;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system_ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .upload-zone {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px dashed #475569;
+        }
+        
+        .upload-zone:hover {
+            border-color: #6366f1;
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .upload-zone.dragover {
+            background: rgba(99, 102, 241, 0.1);
+            border-color: #6366f1;
+            transform: scale(1.01);
+        }
+
+        .image-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2), 0 4px 6px -4px rgb(0 0 0 / 0.2);
+            background: #0f172a;
+            border: 1px solid #334155;
+        }
+
+        .result-canvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.15), 0 8px 10px -6px rgb(0 0 0 / 0.15);
+            display: block;
+        }
+
+        .ai-button {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            font-weight: 600;
+            font-size: 1.05rem;
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgb(99 102 241 / 0.3);
+        }
+        
+        .ai-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgb(99 102 241 / 0.4), 0 8px 10px -6px rgb(99 102 241 / 0.3);
+        }
+        
+        .ai-button:active {
+            transform: translateY(0);
+        }
+
+        .ai-button::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -100%;
+            width: 50%;
+            height: 200%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: 0.6s;
+        }
+        
+        .ai-button:hover::after {
+            left: 250%;
+        }
+
+        .nav {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid #334155;
+        }
+
+        .card {
+            background: #1e2937;
+            border: 1px solid #334155;
+            border-radius: 1.5rem;
+        }
+
+        .btn-secondary {
+            background: #1e2937;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            padding: 0.65rem 1.25rem;
+            border-radius: 9999px;
+            font-weight: 500;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-secondary:hover {
+            background: #334155;
+            border-color: #64748b;
+        }
+
+        .scale-btn {
+            padding: 0.5rem 1.1rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border-radius: 9999px;
+            border: 1px solid #475569;
+            background: transparent;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .scale-btn.active,
+        .scale-btn:hover {
+            border-color: #6366f1;
+            background: rgba(99, 102, 241, 0.1);
+            color: #a5b4fc;
+        }
+
+        .enhance-btn {
+            flex: 1;
+            padding: 0.85rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            border-radius: 9999px;
+            border: 1px solid #475569;
+            background: transparent;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .enhance-btn.active {
+            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+        }
+
+        .enhance-btn:hover:not(.active) {
+            background: #334155;
+        }
+
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-logo-icon {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgb(99 102 241 / 0.3);
+        }
+
+        .title-gradient {
+            background: linear-gradient(90deg, #6366f1, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .checkerboard {
+            background-image: 
+                linear-gradient(45deg, #1e2937 25%, transparent 25%) ,
+                linear-gradient(-45deg, #1e2937 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e2937 75%),
+                linear-gradient(-45deg, transparent 75%, #1e2937 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        .stat {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 0.75rem;
+            background: #0f172a;
+            padding: 2px 10px;
+            border-radius: 9999px;
+            border: 1px solid #334155;
+        }
+
+        .dimension-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 0.7rem;
+            padding: 1px 9px;
+            border-radius: 9999px;
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .section {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+
+        .main-card {
+            background: #1e2937;
+            border: 1px solid #334155;
+            border-radius: 1.75rem;
+            box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.3);
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #334155;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(to right, #6366f1, #10b981);
+            transition: width 0.25s ease;
+            border-radius: 9999px;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .section {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            
+            .main-card {
+                border-radius: 1.25rem;
+            }
+            
+            .nav-logo span {
+                font-size: 1.65rem !important;
+            }
+            
+            h1 {
+                font-size: 2.1rem !important;
+                line-height: 1.1 !important;
+            }
+            
+            .ai-button {
+                padding: 0.9rem 1.5rem;
+                font-size: 1rem;
+            }
+            
+            .scale-btn {
+                padding: 0.45rem 0.9rem;
+                font-size: 0.8rem;
+            }
+            
+            .enhance-btn {
+                padding: 0.75rem 0.6rem;
+                font-size: 0.85rem;
+            }
+            
+            .image-container {
+                border-radius: 1rem;
+            }
+            
+            .result-canvas {
+                border-radius: 1rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .section {
+                padding-left: 0.75rem;
+                padding-right: 0.75rem;
+            }
+            
+            .main-card {
+                border-radius: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="nav sticky top-0 z-50">
+        <div class="section" style="max-width: 1280px; margin: 0 auto; padding: 1rem 1.5rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                <div class="nav-logo">
+                    <div class="nav-logo-icon">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                    </div>
+                    <div>
+                        <span style="font-size: 1.85rem; font-weight: 700; letter-spacing: -0.04em;">Ups</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <div class="section" style="max-width: 1100px; padding-top: 3rem; padding-bottom: 2rem; text-align: center;">
+        <div style="display: inline-flex; align-items: center; gap: 9px; padding: 5px 16px; background: #1e2937; border: 1px solid #334155; border-radius: 9999px; margin-bottom: 1.25rem;">
+            <i class="fa-solid fa-robot" style="color: #6366f1;"></i>
+            <span style="font-weight: 600; font-size: 0.78rem; letter-spacing: 0.5px; color: #a5b4fc;">POWERED BY ADVANCED BROWSER AI</span>
+        </div>
+        
+        <h1 style="font-size: 2.55rem; line-height: 1.08; font-weight: 700; letter-spacing: -0.04em; margin-bottom: 0.9rem; color: white;">
+            Upscale images with<br>AI in your browser
+        </h1>
+        <p style="max-width: 440px; margin: 0 auto 1.75rem; font-size: 1.2rem; color: #94a3b8;">
+            Instantly enhance resolution and detail using intelligent resampling + AI sharpening.<br>
+            <strong style="color: #64748b;">100% private. No uploads.</strong>
+        </p>
+        
+        <div style="display: flex; justify-content: center; gap: 1.75rem; flex-wrap: wrap; font-size: 0.92rem;">
+            <div style="display: flex; align-items: center; gap: 7px;">
+                <i class="fa-solid fa-check" style="color: #10b981;"></i>
+                <span style="color: #94a3b8;">Up to 8× upscale</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 7px;">
+                <i class="fa-solid fa-check" style="color: #10b981;"></i>
+                <span style="color: #94a3b8;">Real-time preview</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 7px;">
+                <i class="fa-solid fa-check" style="color: #10b981;"></i>
+                <span style="color: #94a3b8;">No data leaves your device</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div class="section" style="max-width: 1200px; padding-bottom: 3.5rem;">
+        <div class="main-card">
+            
+            <!-- Upload Section -->
+            <div id="upload-section" style="padding: 2.75rem 2.25rem;">
+                <div id="upload-zone"
+                     class="upload-zone"
+                     style="border-radius: 1.75rem; padding: 3rem 2rem; text-align: center; cursor: pointer; background: #0f172a;">
+                    
+                    <div style="margin: 0 auto 1.5rem; width: 78px; height: 78px; background: #334155; border-radius: 1.25rem; display: flex; align-items: center; justify-content: center;">
+                        <i class="fa-solid fa-cloud-upload-alt" style="font-size: 2.6rem; color: #6366f1;"></i>
+                    </div>
+                    
+                    <h3 style="font-size: 1.55rem; font-weight: 600; margin-bottom: 0.4rem;">Drop your image here</h3>
+                    <p style="color: #64748b; margin-bottom: 1.6rem; font-size: 1rem;">or click to browse • PNG, JPG, WEBP supported</p>
+                    
+                    <input type="file" id="file-input" accept="image/*" style="display: none;">
+                    
+                    <button onclick="document.getElementById('file-input').click()"
+                            style="display: inline-flex; align-items: center; gap: 9px; padding: 0.95rem 2rem; background: white; color: #0f172a; font-weight: 700; font-size: 0.92rem; border-radius: 9999px; border: none; cursor: pointer; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <span>SELECT IMAGE FROM DEVICE</span>
+                    </button>
+                    
+                    <p style="margin-top: 1.4rem; font-size: 0.72rem; color: #475569;">Maximum recommended size: ~2500px • Works best with clear photos</p>
+                </div>
+            </div>
+
+            <!-- Processing Section -->
+            <div id="processing-section" style="display: none; padding: 2.25rem 2.25rem 2rem;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2 style="font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em;">Your Image</h2>
+                        <p style="color: #64748b; font-size: 0.92rem;">Ready for AI enhancement</p>
+                    </div>
+                    <button onclick="resetApp()" class="btn-secondary" style="display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-redo"></i>
+                        <span>Start Over</span>
+                    </button>
+                </div>
+
+                <!-- Responsive Grid -->
+                <div style="display: grid; grid-template-columns: 1fr 1.55fr; gap: 1.75rem; align-items: start;" id="processing-grid">
+                    
+                    <!-- Original Preview -->
+                    <div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem; padding: 0 4px;">
+                            <span style="font-weight: 600; font-size: 1rem;">Original</span>
+                            <div id="original-stats" 
+                                 style="padding: 3px 12px; border-radius: 9999px; font-size: 0.72rem; display: flex; align-items: center; gap: 5px; color: #94a3b8; background: linear-gradient(145deg, #1e2937, #312e81); border: 1px solid #4f46e520;">
+                            </div>
+                        </div>
+                        
+                        <div class="image-container checkerboard">
+                            <img id="original-preview" style="width: 100%; height: auto; max-height: 380px; object-fit: contain; display: block;" alt="Original image">
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="card" style="padding: 1.6rem 1.5rem;">
+                        
+                        <!-- Scale -->
+                        <div style="margin-bottom: 1.6rem;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem;">
+                                <span style="font-weight: 600; font-size: 1.05rem;">Upscale Factor</span>
+                                <div id="scale-value" style="font-family: ui-monospace, monospace; font-size: 1.7rem; font-weight: 700; color: #6366f1;">2.0×</div>
+                            </div>
+                            
+                            <div style="display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 0.9rem;">
+                                <button onclick="setScale(1.5)" class="scale-btn" data-scale="1.5">1.5×</button>
+                                <button onclick="setScale(2)" class="scale-btn active" data-scale="2">2×</button>
+                                <button onclick="setScale(3)" class="scale-btn" data-scale="3">3×</button>
+                                <button onclick="setScale(4)" class="scale-btn" data-scale="4">4×</button>
+                                <button onclick="setScale(6)" class="scale-btn" data-scale="6">6×</button>
+                                <button onclick="setScale(8)" class="scale-btn" data-scale="8">8×</button>
+                            </div>
+                            
+                            <input type="range" id="scale-slider" min="1.5" max="8" step="0.5" value="2" 
+                                   style="width: 100%; accent-color: #6366f1;" oninput="updateScaleFromSlider()">
+                        </div>
+
+                        <!-- Enhancement -->
+                        <div style="margin-bottom: 1.5rem;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem;">
+                                <span style="font-weight: 600; font-size: 1.05rem;">AI Enhancement</span>
+                                <span id="enhance-label" 
+                                      style="font-size: 0.68rem; padding: 2px 10px; border-radius: 9999px; background: rgba(16,185,129,0.2); color: #6ee7b7; font-weight: 600;">LIGHT</span>
+                            </div>
+                            
+                            <div style="display: flex; gap: 7px; flex-wrap: wrap;">
+                                <button onclick="setEnhance(0)" id="enhance-0" class="enhance-btn">None</button>
+                                <button onclick="setEnhance(1)" id="enhance-1" class="enhance-btn active">Light AI</button>
+                                <button onclick="setEnhance(2)" id="enhance-2" class="enhance-btn">Strong AI</button>
+                            </div>
+                            <p style="font-size: 0.72rem; color: #64748b; margin-top: 0.55rem; padding-left: 3px;">
+                                Applies intelligent edge sharpening and detail recovery
+                            </p>
+                        </div>
+
+                        <!-- AI Button + Progress -->
+                        <button onclick="upscaleImage()" id="upscale-btn" class="ai-button" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: 0.9rem;">
+                            <i class="fa-solid fa-magic"></i>
+                            <span>UPSCALE WITH AI</span>
+                        </button>
+                        
+                        <!-- Progress Bar -->
+                        <div id="progress-container" style="display: none; margin-top: 0.4rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.78rem;">
+                                <span id="progress-text" style="color: #94a3b8; font-weight: 500;">Processing image...</span>
+                                <span id="progress-percent" style="font-family: ui-monospace, monospace; color: #6366f1; font-weight: 600;">0%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="progress-bar" class="progress-fill" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        
+                        <div style="text-align: center; margin-top: 0.6rem;">
+                            <div style="font-size: 0.7rem; color: #475569; max-width: 250px; margin: 0 auto;">
+                                Processing happens entirely in your browser.<br>Your image never leaves this page.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="results-section" style="display: none; padding: 1.85rem 2.25rem 2.25rem;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.35rem; flex-wrap: wrap; gap: 12px; padding: 0 4px;">
+                    <div>
+                        <h2 style="font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em;">AI Enhanced Result</h2>
+                        <p style="color: #10b981; font-size: 0.92rem; display: flex; align-items: center; gap: 6px; margin-top: 3px;">
+                            <i class="fa-solid fa-check-circle"></i> 
+                            <span>Upscaling complete • Ready to download</span>
+                        </p>
+                    </div>
+                    
+                    <div style="display: flex; gap: 9px; flex-wrap: wrap; align-items: center;">
+                        <!-- Reset / Upload New Button -->
+                        <button onclick="resetApp()" 
+                                style="display: flex; align-items: center; gap: 7px; padding: 0.65rem 1.2rem; background: #334155; color: #e2e8f0; font-weight: 600; font-size: 0.88rem; border-radius: 9999px; border: 1px solid #475569; cursor: pointer;">
+                            <i class="fa-solid fa-upload"></i>
+                            <span>Upload New Image</span>
+                        </button>
+                        
+                        <button onclick="downloadResult('png')" 
+                                style="display: flex; align-items: center; gap: 7px; padding: 0.7rem 1.35rem; background: white; color: #0f172a; font-weight: 700; font-size: 0.88rem; border-radius: 9999px; border: none; cursor: pointer;">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Download PNG</span>
+                        </button>
+                        <button onclick="downloadResult('jpg')" 
+                                style="display: flex; align-items: center; gap: 7px; padding: 0.7rem 1.35rem; background: #334155; color: #e2e8f0; font-weight: 600; font-size: 0.88rem; border-radius: 9999px; border: 1px solid #475569; cursor: pointer;">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Download JPG</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Responsive Comparison Grid -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem;" id="results-grid">
+                    
+                    <!-- Original -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.55rem; padding: 0 4px;">
+                            <span style="font-weight: 600; display: flex; align-items: center; gap: 7px; font-size: 0.98rem;">
+                                Original 
+                                <span id="orig-dimensions" class="stat"></span>
+                            </span>
+                        </div>
+                        <div class="image-container">
+                            <img id="result-original" style="width: 100%; height: auto; max-height: 480px; object-fit: contain; display: block;" alt="Original">
+                        </div>
+                    </div>
+                    
+                    <!-- AI Result -->
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.55rem; padding: 0 4px;">
+                            <span style="font-weight: 600; display: flex; align-items: center; gap: 7px; color: #10b981; font-size: 0.98rem;">
+                                AI Upscaled 
+                                <span id="new-dimensions" class="dimension-badge"></span>
+                            </span>
+                            <div id="processing-time" style="font-size: 0.72rem; color: #10b981; font-family: ui-monospace, monospace;"></div>
+                        </div>
+                        
+                        <div class="image-container" style="position: relative; border: 1px solid rgba(16, 185, 129, 0.3);">
+                            <canvas id="result-canvas" class="result-canvas" style="width: 100%; height: auto; max-height: 480px; display: block;"></canvas>
+                            
+                            <div style="position: absolute; top: 14px; right: 14px; background: #10b981; color: white; font-size: 0.68rem; font-weight: 700; padding: 3px 11px; border-radius: 9999px; display: flex; align-items: center; gap: 4px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.2);">
+                                <i class="fa-solid fa-sparkles" style="font-size: 0.65rem;"></i>
+                                <span>ENHANCED</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 1.35rem; text-align: center;">
+                    <div style="font-size: 0.78rem; color: #64748b; display: inline-flex; align-items: center; gap: 7px;">
+                        <i class="fa-solid fa-info-circle"></i>
+                        <span>Higher scales produce larger files. Strong enhancement adds crisp detail.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Footer note -->
+        <div style="text-align: center; margin-top: 1.75rem; font-size: 0.78rem; color: #475569; max-width: 580px; margin-left: auto; margin-right: auto;">
+            This is a fully client-side demonstration. Real production AI upscalers use specialized neural networks 
+            (Real-ESRGAN, etc.) for even better results on faces, text, and complex textures. Made by Ayyan Irfan
+        </div>
+    </div>
+
+    <script>
+        let originalImage = null;
+        let resultCanvas = null;
+        let currentScale = 2;
+        let currentEnhance = 1;
+
+        function updateScaleButtons(activeScale) {
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                const btnScale = parseFloat(btn.dataset.scale);
+                if (Math.abs(btnScale - activeScale) < 0.1) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        function setScale(scale) {
+            currentScale = scale;
+            document.getElementById('scale-slider').value = scale;
+            document.getElementById('scale-value').textContent = scale.toFixed(1) + '×';
+            updateScaleButtons(scale);
+        }
+
+        function updateScaleFromSlider() {
+            const slider = document.getElementById('scale-slider');
+            currentScale = parseFloat(slider.value);
+            document.getElementById('scale-value').textContent = currentScale.toFixed(1) + '×';
+            updateScaleButtons(currentScale);
+        }
+
+        function setEnhance(level) {
+            currentEnhance = level;
+            
+            const btn0 = document.getElementById('enhance-0');
+            const btn1 = document.getElementById('enhance-1');
+            const btn2 = document.getElementById('enhance-2');
+            const label = document.getElementById('enhance-label');
+            
+            btn0.classList.remove('active');
+            btn1.classList.remove('active');
+            btn2.classList.remove('active');
+            
+            if (level === 0) {
+                btn0.classList.add('active');
+                label.textContent = 'NONE';
+                label.style.background = 'rgba(100, 116, 139, 0.2)';
+                label.style.color = '#94a3b8';
+            } else if (level === 1) {
+                btn1.classList.add('active');
+                label.textContent = 'LIGHT';
+                label.style.background = 'rgba(16, 185, 129, 0.2)';
+                label.style.color = '#6ee7b7';
+            } else if (level === 2) {
+                btn2.classList.add('active');
+                label.textContent = 'STRONG';
+                label.style.background = 'rgba(16, 185, 129, 0.3)';
+                label.style.color = '#4ade80';
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function updateOriginalStats(width, height, fileSize) {
+            const el = document.getElementById('original-stats');
+            el.innerHTML = `
+                <span>${width}×${height}</span> 
+                <span style="opacity:0.4; margin: 0 3px;">•</span> 
+                <span>${formatBytes(fileSize)}</span>
+            `;
+        }
+
+        function updateProgress(percent, text = null) {
+            const container = document.getElementById('progress-container');
+            const bar = document.getElementById('progress-bar');
+            const percentEl = document.getElementById('progress-percent');
+            const textEl = document.getElementById('progress-text');
+            
+            container.style.display = 'block';
+            bar.style.width = percent + '%';
+            percentEl.textContent = percent + '%';
+            
+            if (text) textEl.textContent = text;
+        }
+
+        function hideProgress() {
+            const container = document.getElementById('progress-container');
+            container.style.display = 'none';
+            document.getElementById('progress-bar').style.width = '0%';
+            document.getElementById('progress-percent').textContent = '0%';
+        }
+
+        function sharpenImageData(imageData, amount) {
+            const data = imageData.data;
+            const width = imageData.width;
+            const height = imageData.height;
+            const output = new Uint8ClampedArray(data.length);
+            
+            for (let i = 0; i < data.length; i += 4) {
+                output[i + 3] = data[i + 3];
+            }
+            
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    for (let c = 0; c < 3; c++) {
+                        const idx = (y * width + x) * 4 + c;
+                        const center = data[idx];
+                        
+                        const up    = data[((y - 1) * width + x) * 4 + c];
+                        const down  = data[((y + 1) * width + x) * 4 + c];
+                        const left  = data[(y * width + (x - 1)) * 4 + c];
+                        const right = data[(y * width + (x + 1)) * 4 + c];
+                        
+                        const sharpened = (5 * center) - (up + down + left + right);
+                        
+                        let newVal = center * (1 - amount) + sharpened * amount;
+                        newVal = Math.max(0, Math.min(255, Math.round(newVal)));
+                        
+                        output[idx] = newVal;
+                    }
+                }
+            }
+            
+            for (let x = 0; x < width; x++) {
+                for (let c = 0; c < 3; c++) {
+                    output[(0 * width + x) * 4 + c] = data[(0 * width + x) * 4 + c];
+                    output[((height - 1) * width + x) * 4 + c] = data[((height - 1) * width + x) * 4 + c];
+                }
+            }
+            for (let y = 0; y < height; y++) {
+                for (let c = 0; c < 3; c++) {
+                    output[(y * width + 0) * 4 + c] = data[(y * width + 0) * 4 + c];
+                    output[(y * width + (width - 1)) * 4 + c] = data[(y * width + (width - 1)) * 4 + c];
+                }
+            }
+            
+            return new ImageData(output, width, height);
+        }
+
+        async function upscaleImage() {
+            if (!originalImage) {
+                alert("Please upload an image first!");
+                return;
+            }
+            
+            const startTime = performance.now();
+            const btn = document.getElementById('upscale-btn');
+            const originalBtnText = btn.innerHTML;
+            
+            btn.disabled = true;
+            btn.style.opacity = '0.85';
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>PROCESSING...</span>`;
+            
+            const progressContainer = document.getElementById('progress-container');
+            progressContainer.style.display = 'block';
+            updateProgress(5, 'Starting upscale...');
+            
+            try {
+                const scale = currentScale;
+                const enhanceLevel = currentEnhance;
+                
+                await new Promise(r => setTimeout(r, 80));
+                updateProgress(20, 'Upscaling image...');
+                
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently: true });
+                
+                const newWidth = Math.round(originalImage.width * scale);
+                const newHeight = Math.round(originalImage.height * scale);
+                
+                canvas.width = newWidth;
+                canvas.height = newHeight;
+                
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(originalImage, 0, 0, newWidth, newHeight);
+                
+                await new Promise(r => setTimeout(r, 120));
+                updateProgress(55, 'Enhancing details...');
+                
+                if (enhanceLevel > 0) {
+                    const amount = enhanceLevel === 1 ? 0.45 : 0.85;
+                    let imageData = ctx.getImageData(0, 0, newWidth, newHeight);
+                    let sharpenedData = sharpenImageData(imageData, amount);
+                    ctx.putImageData(sharpenedData, 0, 0);
+                    
+                    await new Promise(r => setTimeout(r, 90));
+                    updateProgress(80, 'Finalizing enhancement...');
+                    
+                    if (enhanceLevel === 2) {
+                        imageData = ctx.getImageData(0, 0, newWidth, newHeight);
+                        sharpenedData = sharpenImageData(imageData, 0.28);
+                        ctx.putImageData(sharpenedData, 0, 0);
+                    }
+                }
+                
+                await new Promise(r => setTimeout(r, 60));
+                updateProgress(100, 'Done!');
+                
+                resultCanvas = canvas;
+                
+                document.getElementById('processing-section').style.display = 'none';
+                document.getElementById('results-section').style.display = 'block';
+                
+                document.getElementById('result-original').src = originalImage.src;
+                
+                const displayCanvas = document.getElementById('result-canvas');
+                displayCanvas.width = newWidth;
+                displayCanvas.height = newHeight;
+                const displayCtx = displayCanvas.getContext('2d');
+                displayCtx.drawImage(canvas, 0, 0);
+                
+                document.getElementById('orig-dimensions').innerHTML = `${originalImage.width}×${originalImage.height}`;
+                document.getElementById('new-dimensions').innerHTML = `${newWidth}×${newHeight}`;
+                
+                const endTime = performance.now();
+                const timeTaken = ((endTime - startTime) / 1000).toFixed(1);
+                document.getElementById('processing-time').innerHTML = 
+                    `<i class="fa-solid fa-clock" style="margin-right:4px;"></i> ${timeTaken}s`;
+                
+                setTimeout(() => {
+                    hideProgress();
+                }, 450);
+                
+                setTimeout(() => {
+                    document.getElementById('results-section').scrollIntoView({ 
+                        behavior: 'smooth', 
+                        block: 'start' 
+                    });
+                }, 300);
+                
+            } catch (error) {
+                console.error(error);
+                alert("An error occurred during upscaling. Try a smaller image.");
+                hideProgress();
+            } finally {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                btn.innerHTML = originalBtnText;
+            }
+        }
+
+        function downloadResult(format) {
+            if (!resultCanvas) {
+                alert("No result to download yet!");
+                return;
+            }
+            
+            const link = document.createElement('a');
+            const timestamp = new Date().toISOString().slice(0,10);
+            
+            if (format === 'png') {
+                link.download = `upscaled_${timestamp}.png`;
+                link.href = resultCanvas.toDataURL('image/png');
+            } else {
+                link.download = `upscaled_${timestamp}.jpg`;
+                link.href = resultCanvas.toDataURL('image/jpeg', 0.92);
+            }
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function resetApp() {
+            document.getElementById('processing-section').style.display = 'none';
+            document.getElementById('results-section').style.display = 'none';
+            document.getElementById('upload-section').style.display = 'block';
+            
+            document.getElementById('original-preview').src = '';
+            document.getElementById('result-original').src = '';
+            
+            const canvas = document.getElementById('result-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            originalImage = null;
+            resultCanvas = null;
+            currentScale = 2;
+            currentEnhance = 1;
+            
+            document.getElementById('scale-slider').value = 2;
+            document.getElementById('scale-value').textContent = '2.0×';
+            updateScaleButtons(2);
+            setEnhance(1);
+            hideProgress();
+        }
+
+        function handleImageUpload(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                alert("Please select a valid image file (PNG, JPG, WEBP, etc.)");
+                return;
+            }
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const img = new Image();
+                
+                img.onload = function() {
+                    originalImage = img;
+                    
+                    const preview = document.getElementById('original-preview');
+                    preview.src = e.target.result;
+                    
+                    updateOriginalStats(img.width, img.height, file.size);
+                    
+                    document.getElementById('upload-section').style.display = 'none';
+                    document.getElementById('processing-section').style.display = 'block';
+                    
+                    setScale(2);
+                    setEnhance(1);
+                    hideProgress();
+                    
+                    setTimeout(() => {
+                        document.getElementById('processing-section').scrollIntoView({ 
+                            behavior: 'smooth', 
+                            block: 'center' 
+                        });
+                    }, 60);
+                };
+                
+                img.src = e.target.result;
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+        function setupDragAndDrop() {
+            const uploadZone = document.getElementById('upload-zone');
+            const fileInput = document.getElementById('file-input');
+            
+            uploadZone.addEventListener('click', () => {
+                fileInput.click();
+            });
+            
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleImageUpload(e.target.files[0]);
+                }
+            });
+            
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('dragover');
+            });
+            
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.classList.remove('dragover');
+            });
+            
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('dragover');
+                
+                if (e.dataTransfer.files.length > 0) {
+                    handleImageUpload(e.dataTransfer.files[0]);
+                }
+            });
+            
+            uploadZone.setAttribute('tabindex', '0');
+            uploadZone.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInput.click();
+                }
+            });
+            
+            document.addEventListener('paste', (e) => {
+                const items = e.clipboardData.items;
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.indexOf('image') !== -1) {
+                        const file = items[i].getAsFile();
+                        if (file) {
+                            handleImageUpload(file);
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+
+        function initializeScaleButtons() {
+            updateScaleButtons(2);
+            
+            const slider = document.getElementById('scale-slider');
+            slider.addEventListener('input', () => {
+                currentScale = parseFloat(slider.value);
+                document.getElementById('scale-value').textContent = currentScale.toFixed(1) + '×';
+                updateScaleButtons(currentScale);
+            });
+        }
+
+        function initializeEnhanceButtons() {
+            setEnhance(1);
+        }
+
+        function initializeApp() {
+            setupDragAndDrop();
+            initializeScaleButtons();
+            initializeEnhanceButtons();
+            
+            const processingGrid = document.getElementById('processing-grid');
+            const resultsGrid = document.getElementById('results-grid');
+            
+            function makeGridsResponsive() {
+                if (window.innerWidth < 768) {
+                    processingGrid.style.gridTemplateColumns = '1fr';
+                    resultsGrid.style.gridTemplateColumns = '1fr';
+                } else {
+                    processingGrid.style.gridTemplateColumns = '1fr 1.55fr';
+                    resultsGrid.style.gridTemplateColumns = '1fr 1fr';
+                }
+            }
+            
+            makeGridsResponsive();
+            window.addEventListener('resize', makeGridsResponsive);
+            
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '?') {
+                    const tip = document.createElement('div');
+                    tip.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e2937;border:1px solid #334155;color:#64748b;padding:9px 18px;border-radius:9999px;font-size:0.82rem;box-shadow:0 10px 10px rgb(0 0 0 / 0.3);z-index:9999;white-space:nowrap;';
+                    tip.innerHTML = `💡 Tip: Try 2× or 4× for best results. Strong AI is great on photos!`;
+                    document.body.appendChild(tip);
+                    setTimeout(() => tip.remove(), 2400);
+                }
+            });
+            
+            console.log('%c[Ups] AI Image Upscaler ready — named "Ups", GitHub badge removed, reset button added.', 'color:#64748b');
+        }
+
+        window.onload = initializeApp;
+    </script>
+</body>
+</html>
